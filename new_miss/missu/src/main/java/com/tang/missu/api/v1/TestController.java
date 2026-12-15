@@ -1,8 +1,10 @@
 package com.tang.missu.api.v1;
 
+import com.tang.missu.manager.rocketmq.ProducerSchedule;
 import com.tang.missu.service.TestService;
 import org.springframework.beans.factory.ObjectFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -53,5 +55,26 @@ public class TestController {
     @GetMapping("/proxy")
     public void getDetailProxy(){
         System.out.println(this.testProxy);
+    }
+
+
+
+    @Autowired
+    private ProducerSchedule producerSchedule;
+
+    @Value("${rocketmq.topic}")
+    private String topic;
+
+    /* 测试生产者的消息能否加入到消息队列中 */
+    /**
+     * 测试调用这个方法生产一个消息
+     */
+    @GetMapping("/push")
+    public void pushMessageToMQ(){
+        try {
+            producerSchedule.send(topic, "testOrderId");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 }

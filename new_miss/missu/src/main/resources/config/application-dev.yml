@@ -18,6 +18,14 @@ spring:
     password: # 没有密码则不填写
     listen-pattern: __keyevent@7__:expired # 订阅的事件类型
 
+rocketmq:
+  name-addr: 127.0.0.1:9876
+  topic: missu_Topic
+  producer:
+    group: missu-producer-group
+  consumer:
+    consumer-group: missu-consumer-group
+
 missu:
   security:
     jwt-key: 7777hanber
