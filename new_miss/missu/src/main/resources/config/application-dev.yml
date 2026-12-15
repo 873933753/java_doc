@@ -11,8 +11,19 @@ spring:
       hibernate:
         show_sql: true
         format_sql: true
+  redis:
+    localhost: localhost
+    port: 6379 # 端口
+    database: 7 # 监听7浩数据库，订单和优惠券都写在这里
+    password: # 没有密码则不填写
+    listen-pattern: __keyevent@7__:expired # 订阅的事件类型
 
 missu:
   security:
     jwt-key: 7777hanber
     token-expired-in: 8640000 # 过期时间
+  order:
+    max-sku-limit: 66 # 配置最大可买sku上限
+    pay-time-limit: 3600 # 订单延迟支付时间 秒
+    pay-callback-host: http://www.xxx.com
+    pay-callback-path: /v1/payment/wx/notify # 微信支付回调地址

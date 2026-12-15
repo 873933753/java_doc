@@ -18,13 +18,13 @@ import java.util.List;
 *  */
 @Getter //
 @Setter// 没有getter读不出来
-@MappedSuperclass
+@MappedSuperclass //表示这个类是映射里的父类
 public abstract class BaseModel {
-    @Column(name = "create_time")
-    @JsonIgnore
+    @Column(name = "create_time",insertable=false, updatable=false)// 当insert和update时不要生效,否则会赋null
+    @JsonIgnore // 不需要返回给前端的字段
     private Date createTime;
 
-    @Column(name = "update_time")
+    @Column(name = "update_time",insertable=false, updatable=false)
     @JsonIgnore
     private Date updateTime;
 

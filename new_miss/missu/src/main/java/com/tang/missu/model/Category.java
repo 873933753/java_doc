@@ -7,6 +7,7 @@ import javax.persistence.*;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 
 @Getter
 @Setter
@@ -46,5 +47,13 @@ public class Category extends BaseModel{
     @Column(name = "level", columnDefinition = "int UNSIGNED")
     private Long level;
 
+
+    // coupon - categoty分类和优惠券coupon 多对多
+    // 从分类查优惠券：
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name="coupon_category",
+            joinColumns = @JoinColumn(name = "category_id"),
+            inverseJoinColumns = @JoinColumn(name="coupon_id"))
+    private List<Coupon> couponList;
 
 }

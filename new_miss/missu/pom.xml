@@ -76,6 +76,20 @@
             <artifactId>java-jwt</artifactId>
             <version>3.8.1</version>
         </dependency>
+
+        <!-- 微信支付官方 Java SDK API v3 -->
+        <dependency>
+            <groupId>com.github.wechatpay-apiv3</groupId>
+            <artifactId>wechatpay-java</artifactId>
+            <version>0.2.17</version>
+        </dependency>
+
+        <!--redis-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>
