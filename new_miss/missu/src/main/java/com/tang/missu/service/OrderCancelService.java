@@ -22,6 +22,9 @@ public class OrderCancelService {
     @Autowired
     private SkuRepository skuRepository;
 
+    @Autowired
+    private CouponBackServie couponBackServie;
+
 
 //    @EventListener // 这里可用发布订阅的模式
     @Transactional // 事务
@@ -31,9 +34,16 @@ public class OrderCancelService {
             // 这里应该抛出一个Custom异常，不是返回给前端的http异常，先暂时用9999代替
             throw new ServerErrorException(9999);
         }
+        boolean success = this.cancel(messageBO.getOrderId());
+
+        /* 在同一个事务中取消订单归还优惠券 */
+        // 只有成功取消订单才归还优惠券
+        if (success) {
+            couponBackServie.returnBack(messageBO);
+        }
     }
 
-    private void cancel(Long oid){
+    public boolean cancel(Long oid){
         Optional<Order> orderOptional = orderRepository.findById(oid);
         // order不存在
         Order order= orderOptional.orElseThrow(() -> new ServerErrorException(9999));
@@ -41,11 +51,25 @@ public class OrderCancelService {
         int res = orderRepository.cancelOrder(oid);
         // 状态修改失败则不回复库存
         if (res != 1){
-            return;
+            return false;
         }
+//        order.getSnapItems().forEach(i -> {
+//            // 循环一个个恢复sku的库存 - 库存是在sku表而不是order表
+//            skuRepository.recoverStock(i.getSpuId(),i.getCount().longValue());
+//        });
+
         order.getSnapItems().forEach(i -> {
-            // 循环一个个恢复sku的库存 - 库存是在sku表而不是order表
-            skuRepository.recoverStock(i.getSpuId(),i.getCount().longValue());
+            int result = skuRepository.recoverStock(
+                    i.getId(),
+                    i.getCount().longValue()
+            );
+            // 库存恢复失败时，订单取消操作一起回滚
+            if (result != 1) {
+                throw new ServerErrorException(9999);
+            }
         });
+
+        return true;
+
     }
 }

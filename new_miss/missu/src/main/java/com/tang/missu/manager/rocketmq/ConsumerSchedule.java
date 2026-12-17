@@ -19,6 +19,8 @@ public class ConsumerSchedule implements CommandLineRunner {
 
     @Value("${rocketmq.name-addr}")
     private String namesrvAddr;
+
+
     public void messageListener() throws MQClientException {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(consumerGroup);
         consumer.setNamesrvAddr(namesrvAddr);
@@ -32,6 +34,7 @@ public class ConsumerSchedule implements CommandLineRunner {
             也可以写成匿名类那种, new MessageListenerConcurrently(){@Override}
             Byte[]转String
          */
+        // registerMessageListener() 负责告诉 RocketMQ 收到消息后应该执行什么代码。
         consumer.registerMessageListener((MessageListenerConcurrently) (messages, context) -> {
             for(Message message : messages){
                 System.out.println("RocketMQ消费者接受到消息: "+ new String(message.getBody()));
@@ -39,6 +42,7 @@ public class ConsumerSchedule implements CommandLineRunner {
             return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
         });
 
+        // start() 负责启动消费者。
         consumer.start();
         System.out.println("RocketMQ的消费者已启动.");
 
@@ -50,6 +54,7 @@ public class ConsumerSchedule implements CommandLineRunner {
      * @param args
      * @throws Exception
      */
+    // run() 只负责在应用启动时执行一次初始化工作。
     @Override
     public void run(String... args) throws Exception {
         this.messageListener();

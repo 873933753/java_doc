@@ -25,12 +25,14 @@ public interface UserCouponRepository extends JpaRepository<UserCoupon,Long> {
 
     /*归还优惠券*/
     // 将优惠券更新为可使用，且订单置空
+    // 且是该笔订单的优惠券
     @Modifying
     @Query("update UserCoupon c \n" +
             "set c.status=1, c.orderId = null \n" +
             "where c.couponId=:couponId \n" +
             "and c.userId = :uid \n" +
-            "and c.orderId is not null \n" + // 有订单且已使用的优惠券
-            "and c.status = 2")
-    int returnBack(Long couponId, Long uid);
+            // 有订单且已使用的优惠券
+            "and c.status = 2\n" +
+            "and c.orderId = :oid")
+    int returnBack(Long couponId, Long uid,Long oid);
 }

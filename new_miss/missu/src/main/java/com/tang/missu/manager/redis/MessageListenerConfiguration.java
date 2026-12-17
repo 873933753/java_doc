@@ -10,7 +10,7 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.listener.Topic;
 
 // springboot和redis之间的连接
-@Configuration
+//@Configuration
 public class MessageListenerConfiguration {
 
     @Value("${spring.redis.listen-pattern}")

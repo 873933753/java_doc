@@ -61,10 +61,16 @@ public interface OrderRepository extends JpaRepository<Order,Long> {
 
     // 将订单状态改为 已取消
     // 订单状态只有为1未支付才可以改为取消
+    // o.expiredTime <= CURRENT_TIMESTAMP 订单已经到达支付截止时间，当前时间一定是大于等于支付过期时间的
+    // CURRENT_TIMESTAMP 是 JPQL 内置的日期时间函数，用于获取数据库服务器的当前日期和时间
+    // CURRENT_TIMESTAMP(3) 默认精度是秒，这里精确到 毫秒
+    // nativeQuery-当前使用的是 MySQL 特定的毫秒精度写法，不直接依赖你当前版本的 JPQL 对该语法的支持。
     @Modifying
-    @Query("update Order o " +
-            "set o.status = 5 \n" +
-            "where o.status = 1 \n" +
-            "and o.id = :oid")
-    int cancelOrder(Long oid);
+    @Query(value = "UPDATE `order` " +
+            "SET status = 5 " +
+            "WHERE status = 1 " +
+            "AND id = :oid " +
+            "AND expired_time <= CURRENT_TIMESTAMP(3)",
+            nativeQuery = true)
+    int cancelOrder(@Param("oid") Long oid);
 }

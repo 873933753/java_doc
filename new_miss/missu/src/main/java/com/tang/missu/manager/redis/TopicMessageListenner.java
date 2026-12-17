@@ -10,7 +10,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 // 收到订阅的消息
-@Component
+//@Component
 public class TopicMessageListenner implements MessageListener {
 
     @Autowired
@@ -29,12 +29,12 @@ public class TopicMessageListenner implements MessageListener {
 //        System.out.println(expiredKey);
 //        System.out.println(topic);
 
-        // 归还库存操作
+        // 归还库存操作 - 放在同一个事务中
         OrderMessageBO messageBO = new OrderMessageBO(expiredKey);
         orderCancelService.cancel(messageBO);
 
         // 归还优惠券
-        couponBackServie.returnBack(messageBO);
+//        couponBackServie.returnBack(messageBO);
 
     }
 }

@@ -38,7 +38,7 @@ public class CouponBackServie {
         // 只有用户待支付和取消才归还优惠券
         if (order.getStatusEnum().equals(OrderStatus.UNPAID)
                 || order.getStatusEnum().equals(OrderStatus.CANCELED)) {
-            this.userCouponRepository.returnBack(couponId, uid);
+            this.userCouponRepository.returnBack(couponId, uid,orderId);
         }
     }
 }

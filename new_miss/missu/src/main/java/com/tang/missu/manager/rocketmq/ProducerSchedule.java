@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 如果要在构造函数里实例化一个对象的话, 可能读取不到配置文件里的值
@@ -37,6 +38,30 @@ public class ProducerSchedule {
 
     @Value("${rocketmq.name-addr}")
     private String namesrvAddr;
+
+    @Value("${rocketmq.timeoutTopic}")
+    private String timeoutTopic;
+
+    @Value("${rocketmq.timeoutTag}")
+    private String timeoutTag;
+
+    // 计算 pay-time-limit 对应的延迟消息等级
+    private int timeoutLevel;
+
+    @Value("${missu.order.pay-time-limit}")
+    public void setPayTimeLimit(int seconds) {
+        switch (seconds) {
+            case 30:
+                timeoutLevel = 4;
+                break;
+            case 3600:
+                timeoutLevel = 17;
+                break;
+            default:
+                throw new IllegalArgumentException(
+                        "仅支持 30 或 3600 秒，当前值为 " + seconds);
+        }
+    }
 
 
 
@@ -71,6 +96,7 @@ public class ProducerSchedule {
 
     // 生产者发送消息
     // 主题，消息内容
+    // 接口测试使用
     public String send(String topic, String messageText) throws Exception {
         // 转为byte数组
         Message message = new Message(topic, messageText.getBytes());
@@ -88,5 +114,27 @@ public class ProducerSchedule {
 
         System.out.println("RocketMQ生产者已发送信息, ID: " + result.getMsgId());
         return result.getMsgId();
+    }
+
+
+    // 生产者发送订单延迟消息
+    // 订单延时支付取消逻辑
+    public void sendOrderTimeout(Long uid,Long oid,Long couponId) throws Exception {
+        String key = oid.toString();
+        String body = uid + "," + oid + "," + couponId;
+        Message message = new Message(
+                timeoutTopic, // 主题
+                timeoutTag, // 供消费者按标签筛选消息
+                key, // 用订单 ID 查询和追踪消息
+                body.getBytes(StandardCharsets.UTF_8) //消息内容，指定格式，避免乱码
+        );
+
+        message.setDelayTimeLevel(timeoutLevel); // 17 - 对应60分钟
+
+        SendResult result = producer.send(message);
+
+        if (result.getSendStatus() != SendStatus.SEND_OK) {
+            throw new IllegalStateException("订单超时消息发送失败");
+        }
     }
 }

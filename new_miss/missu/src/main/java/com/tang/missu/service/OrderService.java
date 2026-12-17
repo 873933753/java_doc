@@ -8,6 +8,7 @@ import com.tang.missu.exception.http.ForbiddenException;
 import com.tang.missu.exception.http.ParameterException;
 import com.tang.missu.logic.CouponChecker;
 import com.tang.missu.logic.OrderChecker;
+import com.tang.missu.manager.rocketmq.ProducerSchedule;
 import com.tang.missu.model.*;
 import com.tang.missu.respoitory.CouponRepository;
 import com.tang.missu.respoitory.OrderRepository;
@@ -15,7 +16,7 @@ import com.tang.missu.respoitory.SkuRepository;
 import com.tang.missu.respoitory.UserCouponRepository;
 import com.tang.missu.utils.CommonUtil;
 import com.tang.missu.utils.OrderUtil;
-import lombok.Cleanup;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +27,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationAdapter;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.util.Calendar;
@@ -35,6 +38,7 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class OrderService {
 
@@ -126,6 +130,9 @@ public class OrderService {
     * 1。因为placeOrder里有连续的更新数据库的操作，这里需要保证整个操作的连续性，任何一次操作失败需要回滚
     * （比如，placeOrder执行到库存扣减，还未优惠券核销，此时服务器宕机。只要任何一个数据库操作失败了，所有操作需要回滚）
     * */
+//    但是这里存在一个问题。
+
+//    @Transactional 管理的是数据库事务，普通 RocketMQ 消息发送并不受这个数据库事务控制。
     @Transactional //加上事务来确保原子性
     public Long placeOrder(Long uid,OrderDTO orderDTO,OrderChecker orderChecker){
         String OrderNo = OrderUtil.makeOrderNo();
@@ -168,7 +175,10 @@ public class OrderService {
         }
 
         // 写入redis
-        this.sendToRedis(uid,order.getId(),couponId);
+//        this.sendToRedis(uid,order.getId(),couponId);
+
+        // 写入延迟消息队列
+        this.sendToRocketMQ(uid, order.getId(), couponId);
 
         // 将订单id返回给前端
         return order.getId(); // 也可以用orderNo 但是字符串的查询没有自增的属性快的
@@ -241,7 +251,29 @@ public class OrderService {
             // 这里不要抛出异常，因为placeOrder上架了事务，否则会以为redis问题导致用户不能正常下单，需要保证下单流程
             e.printStackTrace();
         }
+    }
 
+
+    @Autowired
+    private ProducerSchedule producerSchedule;
+
+    private void sendToRocketMQ(Long uid, Long oid, Long couponId) {
+        // 此时仍在下单事务中，只注册回调
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronizationAdapter() {
+                    @Override
+                    public void afterCommit() {
+                        // 执行到这里时，订单已经提交
+                        try {
+                            producerSchedule.sendOrderTimeout(uid, oid, couponId);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            log.error("发送超时消息被中断，订单 {}", oid, e);
+                        } catch (Exception e) {
+                            log.error("超时消息发送失败，等待补偿，订单 {}", oid, e);
+                        }
+                    }
+                });
     }
 
 

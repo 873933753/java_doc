@@ -20,11 +20,14 @@ spring:
 
 rocketmq:
   name-addr: 127.0.0.1:9876
-  topic: missu_Topic
+  topic: test_topic # 测试用的主题
+  timeoutTopic: ORDER_TIMEOUT # 订单取消主题
+  timeoutTag: ORDER_TIMEOUT_TAGS # 订单超时消息的标签，供生产者和业务消费者共用
   producer:
-    group: missu-producer-group
+    group: order-producer-group
   consumer:
-    consumer-group: missu-consumer-group
+    consumer-group: test-consumer-group
+    timeout-group: order-timeout-consumer-group
 
 missu:
   security:
@@ -32,6 +35,6 @@ missu:
     token-expired-in: 8640000 # 过期时间
   order:
     max-sku-limit: 66 # 配置最大可买sku上限
-    pay-time-limit: 3600 # 订单延迟支付时间 秒
+    pay-time-limit: 30 # 订单延迟支付时间 秒，测试30s，正式3600
     pay-callback-host: http://www.xxx.com
     pay-callback-path: /v1/payment/wx/notify # 微信支付回调地址
