@@ -8,6 +8,8 @@ import com.tang.missu.bo.PageCounter;
 import com.tang.missu.exception.http.NotFoundException;
 import com.tang.missu.model.Spu;
 import com.tang.missu.service.SpuService;
+import com.tang.missu.service.SpuDetailService;
+import com.tang.missu.vo.SpuDetailVO;
 import com.tang.missu.utils.CommonUtil;
 import com.tang.missu.vo.Paging;
 import com.tang.missu.vo.PagingDozer;
@@ -31,6 +33,9 @@ public class SpuController {
     @Autowired
     SpuService spuService;
 
+    @Autowired
+    SpuDetailService spuDetailService;
+
     /* 商品详情 */
     /*
     * @PathVariable - 获取路径上的参数
@@ -39,6 +44,16 @@ public class SpuController {
     @GetMapping("/id/{id}/detail")
     public Spu getDetail(@PathVariable @Positive Long id){
         Spu spu = spuService.getSpu(id);
+        if (spu == null){
+            throw new NotFoundException(30003);
+        }
+        return spu;
+    }
+
+    /* 商品详情 - Redis 旁路缓存 */
+    @GetMapping("/id/{id}/detail/redis")
+    public SpuDetailVO getDetailWithRedis(@PathVariable @Positive Long id){
+        SpuDetailVO spu = spuDetailService.getDetail(id);
         if (spu == null){
             throw new NotFoundException(30003);
         }

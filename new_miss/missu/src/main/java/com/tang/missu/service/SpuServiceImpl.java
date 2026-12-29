@@ -1,6 +1,9 @@
 package com.tang.missu.service;
 
 import com.tang.missu.model.Spu;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tang.missu.vo.SpuDetailVO;
+import org.springframework.transaction.annotation.Transactional;
 import com.tang.missu.respoitory.SpuRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -17,6 +20,17 @@ public class SpuServiceImpl implements SpuService{
     /* 注入SpuRepository */
     @Autowired
     SpuRepository spuRepository;
+
+    @Autowired
+    private ObjectMapper mapper;
+
+    @Override
+    @Transactional(readOnly = true)
+    public SpuDetailVO loadDetail(Long id) {
+        Spu spu = getSpu(id);
+        // 在事务内按现有 JSON 映射规则读取图片、SKU 和规格。
+        return spu == null ? null : mapper.convertValue(spu, SpuDetailVO.class);
+    }
 
     @Override
     public Spu getSpu(Long id) {
