@@ -10,6 +10,7 @@ import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.client.exception.MQClientException;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -18,6 +19,12 @@ import java.util.List;
 
 @Slf4j
 @Configuration
+@ConditionalOnProperty(
+        prefix = "rocketmq",    // 配置前缀
+        name = "enabled",       // 与前缀组合成配置项 rocketmq.enabled
+        havingValue = "true",   // 仅当配置值为 true 时注册该 Bean
+        matchIfMissing = false  // 未配置开关时不注册该 Bean
+)
 public class OrderTimeoutConsumer implements MessageListenerConcurrently {
     private final OrderCancelService orderCancelService;
 

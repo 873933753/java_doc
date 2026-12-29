@@ -6,6 +6,7 @@ import org.apache.rocketmq.client.exception.MQClientException;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
@@ -30,6 +31,12 @@ import java.nio.charset.StandardCharsets;
  * A的Constructor -》 @Autowired/@Value B -》@PostConstruct
  */
 @Component
+@ConditionalOnProperty(
+        prefix = "rocketmq",    // 配置前缀
+        name = "enabled",       // 与前缀组合成配置项 rocketmq.enabled
+        havingValue = "true",   // 仅当配置值为 true 时注册该 Bean
+        matchIfMissing = false  // 未配置开关时不注册该 Bean
+)
 public class ProducerSchedule {
     private DefaultMQProducer producer;
 

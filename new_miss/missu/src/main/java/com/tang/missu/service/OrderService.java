@@ -255,9 +255,15 @@ public class OrderService {
 
 
     @Autowired
-    private ProducerSchedule producerSchedule;
+    private ObjectProvider<ProducerSchedule> producerScheduleProvider;
 
     private void sendToRocketMQ(Long uid, Long oid, Long couponId) {
+        ProducerSchedule producerSchedule = producerScheduleProvider.getIfAvailable();
+        if (producerSchedule == null) {
+            log.info("RocketMQ 未开启，跳过订单超时消息，订单 {}", oid);
+            return;
+        }
+
         // 此时仍在下单事务中，只注册回调
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronizationAdapter() {

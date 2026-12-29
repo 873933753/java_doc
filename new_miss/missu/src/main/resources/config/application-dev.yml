@@ -20,6 +20,7 @@ spring:
     listen-pattern: __keyevent@7__:expired # 订阅的事件类型
 
 rocketmq:
+  enabled: false # 默认关闭，设为 true 并重启后启用生产者和消费者
   name-addr: 127.0.0.1:9876
   topic: test_topic # 测试用的主题
   timeoutTopic: ORDER_TIMEOUT # 订单取消主题
@@ -32,7 +33,8 @@ rocketmq:
 
 missu:
   # 仅用于开发环境的商品详情展示，设为 0 可关闭缓存
-  spu-detail-ttl-seconds: 30  # redis缓存商品详情的时间
+  spu-detail-ttl-seconds: 30  # 正常商品的基础 TTL，设为 0 关闭缓存
+  spu-detail-ttl-jitter-seconds: 10  # 每次写入再加 0～10 秒，设为 0 恢复固定 TTL
   security:
     jwt-key: 7777hanber
     token-expired-in: 8640000 # 过期时间
