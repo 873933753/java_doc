@@ -26,8 +26,14 @@ public class SpuDetailService {
     }
 
     public SpuDetailVO getDetail(Long id) {
-        return cacheClient.queryWithPassThrough(
+        return cacheClient.queryWithLocalLock(
                 keyPrefix, id, SpuDetailVO.class,
+                spuService::loadDetail, this::isValidDetail, ttl);
+    }
+
+    public SpuDetailVO getDetailWithRedisLock(Long id) {
+        return cacheClient.queryWithRedisLock(
+                keyPrefix + "distributed:", id, SpuDetailVO.class,
                 spuService::loadDetail, this::isValidDetail, ttl);
     }
 

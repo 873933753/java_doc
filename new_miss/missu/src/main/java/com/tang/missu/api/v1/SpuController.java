@@ -60,6 +60,15 @@ public class SpuController {
         return spu;
     }
 
+    @GetMapping("/id/{id}/detail/redis/lock")
+    public SpuDetailVO getDetailWithRedisLock(@PathVariable @Positive Long id) {
+        SpuDetailVO detail = spuDetailService.getDetailWithRedisLock(id);
+        if (detail == null) {
+            throw new NotFoundException(30003);
+        }
+        return detail;
+    }
+
     /* 商品详情 - 数据简化 */
     @GetMapping("/id/{id}/simplify")
     public SpuSimplifyVO getSimplifyDetail(@PathVariable @Positive Long id){
