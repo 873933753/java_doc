@@ -60,9 +60,20 @@ public class SpuController {
         return spu;
     }
 
+	/* 手写 Redis 分布式锁 */
     @GetMapping("/id/{id}/detail/redis/lock")
     public SpuDetailVO getDetailWithRedisLock(@PathVariable @Positive Long id) {
         SpuDetailVO detail = spuDetailService.getDetailWithRedisLock(id);
+        if (detail == null) {
+            throw new NotFoundException(30003);
+        }
+        return detail;
+    }
+
+	/* 商品详情 - Redisson 自动续期锁  */
+    @GetMapping("/id/{id}/detail/redis/redisson")
+    public SpuDetailVO getDetailWithRedisson(@PathVariable @Positive Long id) {
+        SpuDetailVO detail = spuDetailService.getDetailWithRedisson(id);
         if (detail == null) {
             throw new NotFoundException(30003);
         }

@@ -37,6 +37,12 @@ public class SpuDetailService {
                 spuService::loadDetail, this::isValidDetail, ttl);
     }
 
+    public SpuDetailVO getDetailWithRedisson(Long id) {
+        return cacheClient.queryWithRedissonLock(
+                keyPrefix + "redisson:", id, SpuDetailVO.class,
+                spuService::loadDetail, this::isValidDetail, ttl);
+    }
+
     private boolean isValidDetail(Long id, SpuDetailVO cached) {
         return id.equals(cached.getId()) && cached.getSkus() != null
                 && cached.getSpuImgs() != null && cached.getSpuDetailImgs() != null;

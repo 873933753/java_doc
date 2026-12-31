@@ -11,6 +11,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Lazy;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -29,10 +32,12 @@ public class CacheClient {
     private static final String NOT_FOUND = "";
     private final StringRedisTemplate redis;
     private final ObjectMapper mapper;
+    private final RedissonClient redisson;
     // 固定分组避免为每个商品永久保存一把锁。不同键可能落在同一组。
     private final Object[] rebuildLocks = new Object[64];
 
-    public CacheClient(StringRedisTemplate redis, ObjectMapper mapper) {
+    public CacheClient(StringRedisTemplate redis, ObjectMapper mapper, @Lazy RedissonClient redisson) {
+        this.redisson = redisson;
         this.redis = redis;
         this.mapper = mapper;
         for (int i = 0; i < rebuildLocks.length; i++) {
@@ -84,7 +89,7 @@ public class CacheClient {
                                           Function<ID, R> loader, BiPredicate<ID, R> isValid,
                                           Ttl ttl) {
         String key = keyPrefix + id;
-        return readOrElse(key, id, type, loader, isValid, ttl,
+        return readOrElse(key, id, type, loader, isValid, ttl, false,
                 () -> loadAndCache(key, id, loader, ttl));
     }
 
@@ -95,7 +100,7 @@ public class CacheClient {
                                          Ttl ttl) {
         String key = keyPrefix + id;
         // 第一次检查：只有未命中时才执行下面的 Lambda。
-        return readOrElse(key, id, type, loader, isValid, ttl, () -> {
+        return readOrElse(key, id, type, loader, isValid, ttl, false, () -> {
             Object lock = rebuildLocks[Math.floorMod(key.hashCode(), rebuildLocks.length)];
             synchronized (lock) {
                 // 双重检查
@@ -178,8 +183,48 @@ public class CacheClient {
         }
     }
 
+    /** 只限制抢锁等待时间，不指定固定租约，让看门狗在慢回源期间续期。 */
+    public <ID, R> R queryWithRedissonLock(String keyPrefix, ID id, Class<R> type,
+                                           Function<ID, R> loader, BiPredicate<ID, R> isValid, Ttl ttl) {
+        String key = keyPrefix + id;
+        return readOrElse(key, id, type, loader, isValid, ttl, true, () -> {
+            RLock lock = acquireRebuildLock("lock:" + key);
+            try {
+                // 等锁期间可能已经回填了数据或空标记。
+                return readOrElse(key, id, type, loader, isValid, ttl, true,
+                        () -> loadAndCache(key, id, loader, ttl));
+            } finally {
+                try {
+                    if (lock.isHeldByCurrentThread()) {
+                        lock.unlock();
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("释放 Redisson 锁失败 key={}", key, e);
+                }
+            }
+        });
+    }
+
+    private RLock acquireRebuildLock(String lockKey) {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new CacheBusyException();
+        }
+        try {
+            RLock lock = redisson.getLock(lockKey);
+            boolean acquired = lock.tryLock(1, TimeUnit.SECONDS);
+            if (acquired) {
+                return lock;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            log.warn("获取 Redisson 锁失败 key={}", lockKey, e);
+        }
+        throw new CacheBusyException();
+    }
+
     private <ID, R> R readOrElse(String key, ID id, Class<R> type, Function<ID, R> loader,
-                                 BiPredicate<ID, R> isValid, Ttl ttl, Supplier<R> onMiss) {
+                                 BiPredicate<ID, R> isValid, Ttl ttl, boolean failClosed, Supplier<R> onMiss) {
         if (ttl.baseSeconds <= 0) {
             return loader.apply(id);
         }
@@ -188,6 +233,10 @@ public class CacheClient {
             // 2. 查询 Redis
             json = redis.opsForValue().get(key);
         } catch (DataAccessException e) {
+            if (failClosed) {
+                log.warn("缓存读取失败，拒绝无保护回源 key={}", key, e);
+                throw new CacheBusyException();
+            }
             log.warn("Redis 读取失败，直接回源 key={}", key, e);
             return loader.apply(id);
         }
